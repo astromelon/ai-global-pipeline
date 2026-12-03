@@ -35,7 +35,7 @@ DEFAULT_REPO = Path(os.environ.get("AI_PIPELINE_PUBLIC_REPO", r"C:\dev\ai-global
 PRIVATE = HERE / "export-private.json"
 ENV_ID = 'os.environ.get("ORCA_CODEX_ACCOUNT_ID", "<orca-codex-account-id>")'
 # --check/--내보내기가 "저장소에만 있음"을 찾는 폴더. 루트의 손으로 쓰는 문서(README.md 등)는 여기에 없으므로 대상이 아니다.
-MANAGED_DIRS = {"pipeline", "hooks", "config", "ai-gate"}
+MANAGED_DIRS = {"pipeline", "hooks", "config", "ai-gate", "skills"}
 GATE_HOOK_MARKS = ("node4-approval-gate", "sync_test_hook")  # 설정 스니펫에 남길 훅 명령 표식
 
 # 저장소 경로 → 원본
@@ -54,6 +54,11 @@ for _name in ("README.md", "bench_sync_hook.py", "gate_report.py", "scan_allow_o
     FILES["ai-gate/" + _name] = HERE / _name
 for _skill in sorted((HERE / "prompt-skills").glob("*/SKILL.md")):
     FILES[f"ai-gate/prompt-skills/{_skill.parent.name}/SKILL.md"] = _skill
+# 공공 SI 스킬(takgon-*): 마스터가 ~/.claude/skills 에 바로 있다(프롬프트 스킬과 달리 동기화 대상이 아님).
+# ECC(MIT) 기반 수정판이라 폴더의 LICENSE-ECC.txt 고지도 같이 내보낸다.
+for _f in sorted((HOME / ".claude" / "skills").glob("takgon-*/*")):
+    if _f.is_file() and _f.name in ("SKILL.md", "LICENSE-ECC.txt"):
+        FILES[f"skills/{_f.parent.name}/{_f.name}"] = _f
 
 TOKEN_PATTERNS = [r"gh[pousr]_[A-Za-z0-9]{20,}", r"glpat-[A-Za-z0-9_-]{20,}", r"sk-[A-Za-z0-9_-]{20,}",
                   r"AKIA[0-9A-Z]{16}", r"xox[baprs]-[A-Za-z0-9-]{10,}", r"-----BEGIN [A-Z ]*PRIVATE KEY-----"]

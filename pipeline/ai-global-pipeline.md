@@ -12,6 +12,12 @@
 - 파악한 컨텍스트와 수정 대상 파일 목록을 3줄 이내로 먼저 브리핑해라.
 - 수정 대상 파일은 브리핑 전에 `git check-ignore -v <파일>`로 git 추적 여부를 확인해라. 무시 대상(예: `docs/**`, `CLAUDE.md`, `AGENTS.md`)이면 커밋·main 반영이 불가능하므로 로컬 전용 수정임을 브리핑에 밝히거나 추적되는 파일로 대상을 바꿔라.
 - 수정 전에 관련 화면·로직·데이터 흐름을 따라가 재사용할 코드를 찾고, 가장 작은 변경 방법을 고른다. 코드로 확인하지 못한 내용은 "미확인"으로 따로 표시한다. 질문은 답에 따라 구현이 달라질 때만 최대 3개까지 한다.
+- **공공 SI 스킬(takgon):** `~/.claude/skills/takgon-<이름>/SKILL.md` 6개를 작업 성격에 맞춰 쓴다. Claude는 스킬로 부르고, 스킬을 못 부르는 도구(agy·Gemini CLI·Codex)는 이 SKILL.md 파일을 직접 읽는다. 프로젝트 `CLAUDE.md`·`AGENTS.md`가 스킬보다 우선한다.
+  - DB 스키마·인증·인가·여러 모듈·공개 URL·배포 설정에 걸친 변경: Node 1에서 `takgon-change-impact`로 영향 분석(브리핑에 요약), Node 4 전에 같은 스킬로 실제 diff 대조
+  - MyBatis·iBATIS 매퍼 XML·SQL 변경: `takgon-mybatis-patterns`
+  - 화면(JSP·Thymeleaf·JS·CSS) 변경: `takgon-kwcag-accessibility`, 검증 때 local·dev URL에서 `takgon-browser-qa`
+  - Java 프로젝트 Node 3 검증과 Node 4 보고: `takgon-java-verification`의 순서와 보고 형식
+  - 처음 투입된 레거시 프로젝트에서 스타일 규칙이 문서에 없을 때: `takgon-legacy-style`을 사용자에게 제안(대화형이라 작업자 모드에서는 쓰지 않는다)
 - **조사·설계·리뷰·원인 분석·배포 준비만 요청받았거나 "아직 수정하지 마"라고 했으면** 결과를 보고하고 멈춘다(Node 2 이후로 진행하지 않는다).
 
 ## [Node 2] Safe Branch Isolation (Graph - 브랜치 격리)
@@ -42,6 +48,7 @@
 
 - **계획서 위치:** `git rev-parse --git-path ai-task.md`가 가리키는 파일(보통 `.git/ai-task.md`). `.git` 안이라 커밋되지 않으므로 gitignore 설정·삭제가 필요 없고, 다음 작업에서 덮어쓴다. 저장소 작업 트리에 계획서를 만들지 마라.
 - **계획서 형식:** `# 작업`, `# 브랜치`(Node 2에서 만든 작업 브랜치명 한 줄), `# 변경 대상 파일`(제목 다음 줄부터 `- `로 시작하는 목록 한 줄에 경로 하나, 백틱으로 감싸고 디렉터리는 `/`로 끝냄. 예: `` - `src/app.py` `` — 수정 범위 가드 훅은 `-`·`*`·`1.` 목록 줄만 읽으므로 기호 없는 줄은 빈 목록으로 보고 Edit·Write를 막는다), `# 구현 지시`(단계별), `# 검증 명령`(agy용·Claude용 구분), `# 금지 사항`, `# 반박 검토`(반박마다 근거 구분·판정·이유 한 줄), `# [Agy Result]`(agy 또는 대체 작업자가 채움), `# [Review Feedback]`(Claude가 채움).
+- **참고 스킬:** Node 1의 공공 SI 스킬에 해당하는 작업이면 `# 구현 지시` 첫 줄에 `참고 스킬:` 다음으로 해당 SKILL.md **절대경로**를 적는다(예: `참고 스킬: C:/Users/<사용자>/.claude/skills/takgon-mybatis-patterns/SKILL.md`). 작업자는 구현 전에 그 파일을 읽고, 계획서 지시와 다르면 계획서를 따른다.
 
 **Claude (지휘자)** — 프롬프트가 "작업자 모드:"로 시작하는 헤드리스 Claude(`claude -p`)는 지휘자가 아니다. 아래 작업자 모드 규칙만 따른다.
 1. Node 1~2를 수행하고(브랜치 생성 포함) 계획서를 쓴다. "agy를 실행할까요?"라고 묻지 않는다. 계획은 지휘 세션(Opus 5.5, 추론 강도 medium)이 직접 쓴다. 여러 모듈에 걸친 변경, DB 스키마·보안·동시성·결제 로직처럼 계획 실수의 비용이 큰 작업은 Agent 도구로 Opus 5.5 high 서브에이전트(`model: "opus"`, `effort: "high"`)에 계획 초안을 맡기고 지휘 세션이 검토해 확정한다.
@@ -49,7 +56,7 @@
    - 지휘 세션은 반박마다 판정해 계획서 `# 반박 검토`에 적고, 받아들인 반박은 구현 지시에 반영한다. 애매한 선택은 추론이 아닌 확인된 사실에 근거한 쪽(판단 근거의 80% 이상이 사실인 선택지)으로 정한다. 그런 선택지가 없으면 코드를 더 읽거나 명령을 실행해 사실을 늘리고, 그래도 없으면 가장 작고 되돌리기 쉬운 쪽을 고른 뒤 "미확인"으로 표시해 Node 4 보고에 포함한다. 반박 검토는 작업당 1회만 한다.
 2. 저장소 루트에서 agy를 비대화형으로 실행한다: `agy --model gemini-4-hydrogen-medium --dangerously-skip-permissions --print-timeout 30m -p "작업자 모드: <계획서 절대경로>를 읽고 [Handoff] agy 작업자 규칙대로 수행하라"`. `--model`로 작업자 모델을 고정한다(안 쓰면 agy settings.json 의 기본 모델이 바뀌어 비용·품질이 달라진다). 모델 ID는 `agy models`로 확인하고, 잘못된 값이면 agy가 목록을 출력하고 종료 코드 1로 끝나므로 ID를 고쳐 다시 실행한다. 복잡한 구현은 `gemini-4-hydrogen-high`로 올릴 수 있다. 프롬프트는 한 줄로 쓴다(Windows 명령줄에서 줄바꿈 뒤가 잘린다). 10분 넘게 걸릴 수 있으므로 백그라운드로 실행하고 완료 알림을 기다린다. 새 창(`Start-Process`)은 쓰지 않는다.
    - **한도 초과 시 Gemini CLI 대체:** agy 출력이나 `[Agy Result]`에 사용량 한도 문구가 있으면(실제 agy 한도 메시지: `[ERROR] Anti-gravity free account usage limit exceeded.` 다음 줄 `Please use your registered Gemini Enterprise account for further operations.` — `usage limit exceeded`로 판정하고, `⚠ Individual quota reached.` 다음 줄 `Resets in 4h 32m`(또는 `Enable AI Credit Overages in settings or wait for quota reset. Resets in 85h 38m.`) 형태는 `Individual quota reached`로 판정한다. `quota`·`rate limit`·`429`·`RESOURCE_EXHAUSTED`도 한도로 본다) 같은 계획서로 Gemini CLI를 대체 작업자로 실행한다: `gemini --skip-trust -m gemini-3.8-flash --yolo -p "작업자 모드: <계획서 절대경로>를 읽고 [Handoff] agy 작업자 규칙대로 수행하라. agy가 한도로 중단했으니 git diff로 이미 반영된 부분을 확인하고 이어서 하라"`. `gemini-3.8-flash`는 `gemini --list-models`에 나오지 않지만 지정하면 그대로 호출된다(2026-11-17 `-o json` 통계로 실측). `--skip-trust`가 없으면 신뢰하지 않은 폴더에서 비대화형 실행이 거부된다. agy와 같은 방식(백그라운드, 한 줄 프롬프트)으로 실행하고 3번부터 똑같이 판단한다. 대체 실행은 한도로 끝난 그 agy 호출을 대신하므로 4번의 재호출 횟수에 세지 않는다. 한도가 아닌 실패(FAIL·BLOCKED·결과 미기록)에는 대체하지 않고 3~4번대로 처리한다. Gemini CLI도 한도에 걸리면 Claude가 직접 Node 3을 수행한다.
-3. agy(또는 대체 작업자)가 끝나면 종료 코드가 아니라 계획서의 `[Agy Result]`와 `git status`·`git diff`로 판단한다(agy는 실패해도 exit 0이다). 계획대로 구현됐는지는 Agent 도구로 띄운 Opus 5.5 high 리뷰 서브에이전트(`model: "opus"`, `effort: "high"`)가 계획서와 `git diff`를 읽고 리뷰한다(코드 수정 없이 결함 목록만 보고). 지휘 세션은 그 결과를 검토하고 Claude용 검증 명령(테스트 전체)을 직접 실행한다. 리뷰는 버그, 기존 기능 회귀, 데이터·비밀 노출, 빠진 실패 처리를 먼저 보고, 동작·유지보수에 영향 없는 취향 문제는 넘긴다.
+3. agy(또는 대체 작업자)가 끝나면 종료 코드가 아니라 계획서의 `[Agy Result]`와 `git status`·`git diff`로 판단한다(agy는 실패해도 exit 0이다). 계획대로 구현됐는지는 Agent 도구로 띄운 Opus 5.5 high 리뷰 서브에이전트(`model: "opus"`, `effort: "high"`)가 계획서와 `git diff`를 읽고 리뷰한다(코드 수정 없이 결함 목록만 보고). 지휘 세션은 그 결과를 검토하고 Claude용 검증 명령(테스트 전체)을 직접 실행한다. 리뷰는 버그, 기존 기능 회귀, 데이터·비밀 노출, 빠진 실패 처리를 먼저 보고, 동작·유지보수에 영향 없는 취향 문제는 넘긴다. 계획서에 `참고 스킬:`이 있으면 리뷰 서브에이전트에게 그 SKILL.md의 체크리스트로도 검토하게 하고, Java 프로젝트의 Claude용 검증은 `takgon-java-verification` 순서로 실행한다.
 4. 결함이나 테스트 실패가 있으면 묻지 말고 `[Review Feedback]`에 구체적인 수정 지시를 추가한 뒤 2번을 다시 실행한다. 재호출은 최대 2회이고, 그래도 남으면 중단하고 원인을 보고한다. 작은 오류는 Claude가 직접 고쳐도 된다.
 5. 통과하면 "✅ Claude 계획 → agy 구현 → Claude 리뷰·테스트까지 통과했습니다." 한 줄 뒤에 Node 4를 그대로 진행한다(표준 질문 문구 사용, 질문 후 멈춤).
 
@@ -61,7 +68,7 @@
 - 끝나면 계획서의 `# [Agy Result]`에 `결과: PASS|FAIL|BLOCKED`, `지시별 반영: 1) 파일·위치 2) …`(구현 지시·수정 요청 항목마다, 반영하지 못했으면 사유), 바꾼 파일, 실행한 검증 명령과 결과 요약, 남은 문제를 쓰고 사람의 입력을 기다리지 말고 응답을 마친다.
 
 ## [Node 4] Human-in-the-Loop Approval Gate (Graph - 승인 대기)
-- `[Node 3]` 검증 루프를 에러 없이 통과하면 실행을 멈추고, 변경된 파일 요약(`git status` / `git diff --stat`)과 검증 통과 결과를 출력해라. 자동 검증으로 덮지 못하는 부분은 사용자가 직접 확인할 방법과 "미확인/미실행" 항목을 함께 적어라.
+- `[Node 3]` 검증 루프를 에러 없이 통과하면 실행을 멈추고, 변경된 파일 요약(`git status` / `git diff --stat`)과 검증 통과 결과를 출력해라. 자동 검증으로 덮지 못하는 부분은 사용자가 직접 확인할 방법과 "미확인/미실행" 항목을 함께 적어라. Node 1에서 `takgon-change-impact`로 영향 분석을 했으면 실제 diff와의 대조 결과(범위 이탈·남은 이행 작업·배포 브리핑 항목)를 같이 적는다.
 - 마지막 줄에 반드시 **"✅ 로컬 검증을 통과했습니다. GitLab `main` 브랜치 반영(rebase + fast-forward)을 진행할까요? (Y/N)"**라고 묻고 내 응답을 대기해라.
 
 - **이 게이트는 실행 모드와 무관하게 적용된다.** `--yolo`(Gemini), `--dangerously-bypass-approvals-and-sandbox`(Codex), `--dangerously-skip-permissions`(agy), Claude bypass 모드처럼 도구의 승인 프롬프트가 꺼져 있어도 예외는 없다. 도구가 묻지 않는다고 승인된 것이 아니다.

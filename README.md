@@ -6,6 +6,7 @@ Claude Code · Gemini CLI · Antigravity(agy) · Codex 4개 AI 코딩 CLI가 **�
 - **Node 4 승인 게이트:** bypass/yolo 모드에서도 `git push`·`merge`·`rebase`·파일 삭제 같은 명령이 사람의 승인 없이 실행되지 않게 도구마다 훅·정책으로 막는다
 - **[Handoff]:** Claude가 계획하고 agy가 구현한 뒤 Claude가 리뷰·테스트하는 무인 분담 흐름
 - **프롬프트 스킬 5개:** `/vc-investigate` · `/vc-bugfix` · `/vc-feature` · `/vc-review` · `/vc-perf`
+- **공공 SI 스킬 6개(takgon):** 전자정부프레임워크·MyBatis·KWCAG 기준의 `takgon-change-impact` · `takgon-mybatis-patterns` · `takgon-kwcag-accessibility` · `takgon-browser-qa` · `takgon-java-verification` · `takgon-legacy-style`. 파이프라인 Node 1·Handoff·Node 4가 작업 성격에 맞춰 부른다
 - **동기화 테스트:** 도구마다 흩어진 훅·설정·규칙 사본이 서로 어긋나지 않는지 검사하고, 어긋나면 사용 중인 에이전트에게 알린다
 
 > 개인 환경(Windows + Orca 다중 계정)에서 쓰는 설정을 그대로 정리한 것이다. 경로와 계정 ID는 자리표시자로 바꿨으므로 쓰려면 아래 "실제 설치 위치"에 맞춰 직접 배치한다.
@@ -19,6 +20,7 @@ Claude Code · Gemini CLI · Antigravity(agy) · Codex 4개 AI 코딩 CLI가 **�
 | `pipeline/ai-global-pipeline.md` | 파이프라인 규칙 마스터 | `~/.ai-global-pipeline.md` → 각 도구 전역 규칙 파일(`~/.claude/CLAUDE.md`, `~/.gemini/GEMINI.md`, `~/.codex/AGENTS.md`, Orca Codex 홈 `AGENTS.md`) 뒷부분에 `sync_pipeline_rules.py`가 복사 |
 | `ai-gate/` | 동기화 테스트·사후 훅·스크립트, 자세한 설명은 [`ai-gate/README.md`](ai-gate/README.md) | `~/.ai-gate/` |
 | `ai-gate/prompt-skills/` | 프롬프트 스킬 마스터 | `~/.ai-gate/prompt-skills/` → `sync_prompt_skills.py`가 `~/.claude/skills`, `~/.codex/skills`, Orca Codex 홈 `skills`로 복사 |
+| `skills/takgon-*/` | 공공 SI 스킬 6개. [affaan-m/ECC](https://github.com/affaan-m/ECC)(MIT) 스킬을 공공 SI 환경에 맞게 고친 판이라 폴더마다 원본 라이선스 고지 `LICENSE-ECC.txt`가 있다. 스킬을 못 부르는 도구(agy·Gemini CLI·Codex)는 파이프라인 규칙에 따라 SKILL.md를 절대경로로 읽는다 | `~/.claude/skills/` (폴더째 복사) |
 | `hooks/claude/node4-approval-gate.py` | Claude PreToolUse 게이트(`ask`) | `~/.claude/hooks/` |
 | `hooks/agy/node4-approval-gate-agy.py` | agy PreToolUse 게이트(`deny`) | `~/.gemini/config/hooks/` |
 | `hooks/codex/node4-approval-gate-codex.py` | Codex 기록 전용 훅 | `~/.codex/hooks/` |

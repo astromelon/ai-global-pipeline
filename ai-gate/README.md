@@ -9,7 +9,7 @@ bypass/yolo 모드에서도 push·merge·rebase·삭제 같은 명령이 승인 
 
 | 파일 | 역할 |
 |---|---|
-| `test_gate_hooks_in_sync.py` | 동기화 테스트(43개). 게이트 훅·설정·규칙·스킬 사본이 서로 맞는지 검사한다 |
+| `test_gate_hooks_in_sync.py` | 동기화 테스트(45개). 게이트 훅·설정·규칙·스킬 사본이 서로 맞는지 검사한다 |
 | `sync_test_hook.py` | 4개 CLI 공용 사후 훅. 감시 파일이 바뀌면 테스트를 돌리고, 실패나 자동 갱신을 에이전트에게 알린다 |
 | `sync_pipeline_rules.py` | 마스터 규칙을 각 도구의 전역 규칙 파일 뒷부분에 반영한다 |
 | `prompt-skills/<이름>/SKILL.md` | 프롬프트 스킬 마스터 5개(`vc-investigate` 조사만, `vc-bugfix` 원인+회귀 테스트, `vc-feature` 범위 정한 구현, `vc-review` 합치기 전 검토, `vc-perf` 측정 기반 성능). 사용자 호출 전용(`disable-model-invocation: true`). Claude는 `/vc-bugfix <설명>`, Codex는 `$vc-bugfix <설명>`(또는 `/skills`)로 부른다. 고칠 때는 이 마스터만 고친다 |
@@ -75,7 +75,7 @@ Gemini 정책 실제 판정 수정(2026-11-18): Gemini는 규칙을 `"command":"
 | `GateHooksInSyncTest` | 세 훅(Claude·agy·Codex)의 판정 공통 블록이 글자 그대로 같은지, `GATED`·따옴표 처리 정규식·`REDACTIONS`·한도 상수가 같은지. 표본 명령 254개를 같게 판정하는지(`merge-base` 오탐, 따옴표 속 문자열, heredoc 본문, `bash -lc`·`git "push"`·`git reset "--hard"`·`rm.exe`·`\| bash`·옵션 약어 같은 우회 변형, `git rm`·`git pull`·`find -delete`·스크립트 속 삭제 같은 같은 효과의 명령 등), 셸을 지정한 판정(bash·pwsh)이 맞는지, 100KB 직전 입력도 2초 안에 판정하는지. 자격증명을 가리는지 |
 | `GeminiPolicySafetyTest` | Gemini 정책 TOML 문법, 정규식 컴파일 여부, 중첩 반복자, 한 규칙에 `commandPrefix`와 `commandRegex`를 함께 썼는지. Gemini 0.68.0 로더 검사 흉내(`"command":"`+정규식을 플래그 없는 JS RegExp로 컴파일 — `(?i)`·`\Z`·소유 반복자 금지, 길이 2048, ReDoS 휴리스틱 — 걸리면 그 규칙이 조용히 빠짐)와 2026-11-18에 버려졌던 7개가 거부로 판정되는지. Gemini 판정 흉내(인자를 키 정렬·NUL로 감싼 JSON으로 직렬화해 `"command":"` 뒤에 고정, 셸 래퍼 `bash -c` 등을 벗겨 재판정, `re.ASCII`)로 위험 표본은 걸리고 정상 표본은 위험 단어가 든 description을 붙여도 안 걸리는지, 훅 표본(`SAMPLE_COMMANDS`)과 다른 판정이 `GEMINI_KNOWN_GAPS`·`GEMINI_KNOWN_EXTRA_ASKS`에 적힌 것뿐인지. node가 있으면 같은 판정을 Gemini 코드 그대로 JS로 돌리고, 긴 명령(100KB 안팎 50여 가지 모양: 긴 공백·앞 단어·따옴표 옵션 포함)도 하나에 1초 안에 판정하는지. 허용 규칙(작업 브랜치 만들기)이 단일 명령에만 맞고 `; && | $( )`·줄바꿈을 붙인 명령은 허용하지 않는지 |
 | `HookOutputEncodingTest` | Claude·agy 훅 stdout이 ASCII JSON인지. cp949 한글 때문에 agy가 `invalid UTF-8`로 멈춘 장애의 재발 방지. Claude 훅이 `tool_name`(Bash→bash, PowerShell→pwsh)에 맞는 셸 규칙으로 판정하는지 |
-| `ClaudeSettingsInSyncTest` | Claude 전역 `settings.json`과 Orca의 모든 Claude 프로필(계정마다 1개) `settings.json`의 권한과 훅이 같은지(순서 무관). 게이트 훅과 동기화 훅이 등록돼 있는지 |
+| `ClaudeSettingsInSyncTest` | Claude 전역 `settings.json`과 Orca의 모든 Claude 프로필(계정마다 1개) `settings.json`의 권한과 훅이 같은지(순서 무관). 훅 비교에서 Orca 상태 훅(핸들러 전체가 `orca-agent-hook.exe claude` 실행만 하는 `command` 한 줄 형식과 `cmd.exe`+`args` 형식)은 뺀다. 다른 명령·인자·키가 붙으면 계속 비교한다. 게이트 훅과 동기화 훅이 등록돼 있는지 |
 | `CodexHomeInSyncTest` | 전역 `~/.codex`와 Orca Codex 홈의 `hooks.json`(Orca 상태 훅은 예외), `rules/*.rules`와 Orca `_orca-global-*` 복사본이 같은지. `codex` CLI가 있으면 `codex execpolicy check`로 옵션을 쪼갠 브랜치 강제 삭제(`-d -f`, `--force -d` 등)가 `prompt`인지. Orca Codex 홈이 없으면(공개 저장소 사본에서 `ORCA_CODEX_ACCOUNT_ID`·`NODE4_ORCA_CODEX_HOME` 미지정 포함) Orca 쪽 검사 3개를 건너뛰어 결과에 `skipped=3`으로 나온다. 이유는 `-v`로 실행하면 보인다 |
 | `AgyGeminiHooksRegisteredTest` | agy `config/hooks.json`에 게이트 훅(PreToolUse, matcher `*`)과 동기화 훅(PostInvocation)이, Gemini `settings.json`에 동기화 훅(AfterTool)이 등록돼 있는지. Orca가 파일을 다시 써서 훅이 빠지는 경우를 잡는다 |
 | `AgyDenyRulesTest` | agy `settings.json`의 deny 정규식(훅과 별개인 두 번째 방어선)이 표본 명령을 의도대로 판정하는지, RE2에서 못 쓰는 전후방 탐색이 없는지 |

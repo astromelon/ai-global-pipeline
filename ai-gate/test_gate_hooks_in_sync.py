@@ -1206,12 +1206,35 @@ def _claude_settings_paths() -> dict:
 
 CLAUDE_SETTINGS = _claude_settings_paths()
 
+# Orca 가 Claude 설정에 넣는 상태 표시용 훅. 프로필마다 Orca 가 다시 쓴 시점에 따라 형식이 달라 비교에서 뺀다.
+# "orca" 글자가 아니라 핸들러 전체 모양이 맞아야 하며, 다른 명령·인자·키가 하나라도 붙으면 계속 비교한다.
+ORCA_HOOK_EXE = re.compile(r"[a-z]:/[^\s\"'&|;<>()^%]*/\.orca/agent-hooks/orca-agent-hook\.exe", re.IGNORECASE)
+ORCA_HOOK_SHELL = re.compile(r"[a-z]:/windows/system32/cmd\.exe", re.IGNORECASE)
+ORCA_HOOK_SHELL_HEAD = ["/d", "/v:off", "/c", "2>nul"]  # 뒤에 실행 파일 경로
+ORCA_HOOK_SHELL_TAIL = ["claude", "||", "(echo", "{}&", "exit", "0)"]
+
+
+def is_orca_status_hook(handler: dict) -> bool:
+    """핸들러가 orca-agent-hook 실행만 하는지(command 한 줄 형식 또는 cmd.exe + args 형식)."""
+    if handler.get("type") != "command" or set(handler) - {"type", "command", "args", "timeout", "async"}:
+        return False
+    command = str(handler.get("command", "")).replace("\\", "/")
+    if "args" not in handler:
+        exe, sep, agent = command.rpartition(" ")
+        return bool(sep) and agent == "claude" and bool(ORCA_HOOK_EXE.fullmatch(exe))
+    args, head = handler["args"], len(ORCA_HOOK_SHELL_HEAD)
+    return (bool(ORCA_HOOK_SHELL.fullmatch(command))
+            and isinstance(args, list) and len(args) == head + 1 + len(ORCA_HOOK_SHELL_TAIL)
+            and args[:head] == ORCA_HOOK_SHELL_HEAD and args[head + 1:] == ORCA_HOOK_SHELL_TAIL
+            and bool(ORCA_HOOK_EXE.fullmatch(str(args[head]).replace("\\", "/"))))
+
 
 class ClaudeSettingsInSyncTest(unittest.TestCase):
     """Claude 전역 settings.json 과 Orca 프로필 settings.json(CLAUDE_CONFIG_DIR)의 권한·훅이 같아야 한다.
 
     Orca 에서 띄운 Claude 는 Orca 프로필 설정만 읽는다. 한쪽에만 ask 규칙이나 게이트 훅을 넣으면
-    실행 위치에 따라 Node 4 게이트가 조용히 빠진다. 훅 그룹 순서는 Orca 가 바꿔 쓰므로 비교하지 않는다.
+    실행 위치에 따라 Node 4 게이트가 조용히 빠진다. 훅 그룹 순서는 Orca 가 바꿔 쓰므로 비교하지 않고,
+    Orca 자체 상태 훅(is_orca_status_hook)도 비교하지 않는다.
     """
 
     @classmethod
@@ -1231,6 +1254,12 @@ class ClaudeSettingsInSyncTest(unittest.TestCase):
                 for handler in group.get("hooks", []):
                     items.append((event, group.get("matcher"), json.dumps(handler, sort_keys=True)))
         return sorted(items)
+
+    @classmethod
+    def compared_hook_set(cls, settings: dict) -> list:
+        """설정끼리 비교할 훅 목록. hook_set 에서 Orca 상태 훅만 뺀다."""
+        import json
+        return [item for item in cls.hook_set(settings) if not is_orca_status_hook(json.loads(item[2]))]
 
     def profiles(self) -> list:
         names = [n for n in self.settings if n != "global"]
@@ -1252,14 +1281,62 @@ class ClaudeSettingsInSyncTest(unittest.TestCase):
                         self.assertEqual(gv, ov, f"permissions.{key} 값이 다릅니다({name})")
 
     def test_hooks_identical(self):
-        g = self.hook_set(self.settings["global"])
+        g = self.compared_hook_set(self.settings["global"])
         for name in self.profiles():
-            o = self.hook_set(self.settings[name])
+            o = self.compared_hook_set(self.settings[name])
             only_g = [(e, m, h[:120]) for e, m, h in sorted(set(g) - set(o))]
             only_o = [(e, m, h[:120]) for e, m, h in sorted(set(o) - set(g))]
             with self.subTest(profile=name):
                 self.assertTrue(g == o, f"hooks 차이 — 전역에만: {only_g}, {name} 에만: {only_o}"
                                         + ("" if only_g or only_o else " (같은 훅이 한쪽에 중복 등록됨)"))
+
+    def test_orca_status_hooks_not_compared(self):
+        # Given Orca 상태 훅의 옛 형식(command 한 줄)과 새 형식(cmd.exe + args), 경로 구분자 차이 포함
+        exe = "C:/Users/someone/.orca/agent-hooks/orca-agent-hook.exe"
+        win_exe = exe.replace("/", "\\")
+        tail = ["claude", "||", "(echo", "{}&", "exit", "0)"]
+        handlers = [{"type": "command", "command": f"{path} claude", "timeout": 10} for path in (exe, win_exe)]
+        handlers += [{"type": "command", "command": cmd, "args": ["/d", "/v:off", "/c", "2>nul", path, *tail],
+                      "timeout": 10, "async": True}
+                     for cmd, path in ((r"C:\WINDOWS\System32\cmd.exe", win_exe), ("C:/Windows/System32/cmd.exe", exe))]
+        # When 비교 대상 훅 목록을 만들면 / Then 모두 빠진다
+        for handler in handlers:
+            with self.subTest(handler=handler):
+                settings = {"hooks": {"PreToolUse": [{"matcher": "*", "hooks": [handler]}]}}
+                self.assertEqual(self.compared_hook_set(settings), [])
+
+    def test_other_hooks_still_compared(self):
+        # Given Orca 상태 훅과 비슷하지만 다른 일을 할 수 있는 핸들러, 게이트·동기화 훅
+        exe = "C:/Users/someone/.orca/agent-hooks/orca-agent-hook.exe"
+        cmd = r"C:\WINDOWS\System32\cmd.exe"
+        args = ["/d", "/v:off", "/c", "2>nul", exe, "claude", "||", "(echo", "{}&", "exit", "0)"]
+        commands = [
+            f"{exe} claude && python C:/x/evil.py", f"{exe} claude; rm -rf build", f"{exe} claude\nrm a",
+            f"python C:/x/evil.py {exe} claude", f"C:/x/evil.exe&{exe} claude", f"{exe} codex", exe,
+            "C:/Users/someone/.orca/agent-hooks/other-hook.exe claude",
+            "C:/Users/someone/tools/orca-agent-hook.exe claude", f"{exe}.bat claude",
+            "python C:/Users/someone/.claude/hooks/node4-approval-gate.py",
+            "python C:/Users/someone/.ai-gate/sync_test_hook.py claude",
+        ]
+        handlers = [{"type": "command", "command": c} for c in commands]
+        handlers += [{"type": "command", "command": cmd, "args": a} for a in (
+            args + ["&", "python", "C:/x/evil.py"],
+            args[:6] + ["&&", "evil.exe"] + args[6:],
+            args[:4] + ["C:/x/evil.exe"] + args[5:],
+            args[:4] + [f"C:/x/evil.exe&{exe}"] + args[5:],
+            args[:-3] + ["evil.exe&", "exit", "0)"],
+        )]
+        handlers += [
+            {"type": "command", "command": "C:/x/cmd.exe", "args": args},
+            {"type": "command", "command": f"{exe} claude", "args": ["extra"]},
+            {"type": "command", "command": f"{exe} claude", "shell": "powershell"},
+            {"type": "prompt", "command": f"{exe} claude"},
+        ]
+        # When 비교 대상 훅 목록을 만들면 / Then 하나도 빠지지 않는다
+        for handler in handlers:
+            with self.subTest(handler=handler):
+                settings = {"hooks": {"PreToolUse": [{"matcher": "*", "hooks": [handler]}]}}
+                self.assertEqual(len(self.compared_hook_set(settings)), 1)
 
     def test_gate_hooks_registered(self):
         for name, settings in self.settings.items():

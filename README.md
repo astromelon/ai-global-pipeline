@@ -20,6 +20,7 @@ Claude Code · Gemini CLI · Antigravity(agy) · Codex 4개 AI 코딩 CLI가 **�
 | `pipeline/ai-global-pipeline.md` | 파이프라인 규칙 마스터 | `~/.ai-global-pipeline.md` → 각 도구 전역 규칙 파일(`~/.claude/CLAUDE.md`, `~/.gemini/GEMINI.md`, `~/.codex/AGENTS.md`, Orca Codex 홈 `AGENTS.md`) 뒷부분에 `sync_pipeline_rules.py`가 복사 |
 | `ai-gate/` | 동기화 테스트·사후 훅·스크립트, 자세한 설명은 [`ai-gate/README.md`](ai-gate/README.md) | `~/.ai-gate/` |
 | `ai-gate/prompt-skills/` | 프롬프트 스킬 마스터 | `~/.ai-gate/prompt-skills/` → `sync_prompt_skills.py`가 `~/.claude/skills`, `~/.codex/skills`, Orca Codex 홈 `skills`로 복사 |
+| `ai-gate/eval-fixtures/` | `into` 포맷 Eval 하네스가 쓰는 표본 출력 | `~/.ai-gate/eval-fixtures/` |
 | `skills/takgon-*/` | 공공 SI 스킬 6개. [affaan-m/ECC](https://github.com/affaan-m/ECC)(MIT) 스킬을 공공 SI 환경에 맞게 고친 판이라 폴더마다 원본 라이선스 고지 `LICENSE-ECC.txt`가 있다. 스킬을 못 부르는 도구(agy·Gemini CLI·Codex)는 파이프라인 규칙에 따라 SKILL.md를 절대경로로 읽는다 | `~/.claude/skills/` (폴더째 복사) |
 | `hooks/claude/node4-approval-gate.py` | Claude PreToolUse 게이트(`ask`) | `~/.claude/hooks/` |
 | `hooks/agy/node4-approval-gate-agy.py` | agy PreToolUse 게이트(`deny`) | `~/.gemini/config/hooks/` |

@@ -49,11 +49,14 @@ FILES = {
     "config/codex/hooks.json": HOME / ".codex/hooks.json",
     "config/agy/hooks.json": HOME / ".gemini/config/hooks.json",
 }
-for _name in ("README.md", "bench_sync_hook.py", "gate_report.py", "scan_allow_overlap.py", "sync_pipeline_rules.py",
-              "sync_prompt_skills.py", "sync_test_hook.py", "test_gate_hooks_in_sync.py", "export_public_repo.py"):
+for _name in ("README.md", "bench_sync_hook.py", "eval_into_format.py", "gate_report.py", "scan_allow_overlap.py",
+              "sync_pipeline_rules.py", "sync_prompt_skills.py", "sync_test_hook.py",
+              "test_eval_into_format.py", "test_gate_hooks_in_sync.py", "export_public_repo.py"):
     FILES["ai-gate/" + _name] = HERE / _name
 for _skill in sorted((HERE / "prompt-skills").glob("*/SKILL.md")):
     FILES[f"ai-gate/prompt-skills/{_skill.parent.name}/SKILL.md"] = _skill
+for _f in sorted((HERE / "eval-fixtures").glob("*.md")):
+    FILES[f"ai-gate/eval-fixtures/{_f.name}"] = _f
 # 공공 SI 스킬(takgon-*): 마스터가 ~/.claude/skills 에 바로 있다(프롬프트 스킬과 달리 동기화 대상이 아님).
 # ECC(MIT) 기반 수정판이라 폴더의 LICENSE-ECC.txt 고지도 같이 내보낸다.
 for _f in sorted((HOME / ".claude" / "skills").glob("takgon-*/*")):

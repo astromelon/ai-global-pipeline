@@ -10,6 +10,9 @@ bypass/yolo 모드에서도 push·merge·rebase·삭제 같은 명령이 승인 
 | 파일 | 역할 |
 |---|---|
 | `test_gate_hooks_in_sync.py` | 동기화 테스트(45개). 게이트 훅·설정·규칙·스킬 사본이 서로 맞는지 검사한다 |
+| `eval_into_format.py` | `into` 스킬 출력이 `~/.claude/skills/into/SKILL.md` 포맷을 지키는지 LLM 없이 판정한다. SKILL.md가 단일 진실원천이고 형식이 깨지면 종료 코드 2로 실패한다(0 통과 / 1 판정 실패 / 2 형식·사용법 오류). `--json`·`--list` 지원 |
+| `test_eval_into_format.py` | `eval_into_format.py` 단위 테스트. `~/.claude/skills/into/SKILL.md`가 없으면 전체 건너뛴다 |
+| `eval-fixtures/` | `into` 포맷 Eval 하네스 표본 출력 4개(통과 2·실패 2) |
 | `sync_test_hook.py` | 4개 CLI 공용 사후 훅. 감시 파일이 바뀌면 테스트를 돌리고, 실패나 자동 갱신을 에이전트에게 알린다 |
 | `sync_pipeline_rules.py` | 마스터 규칙을 각 도구의 전역 규칙 파일 뒷부분에 반영한다 |
 | `prompt-skills/<이름>/SKILL.md` | 프롬프트 스킬 마스터 5개(`vc-investigate` 조사만, `vc-bugfix` 원인+회귀 테스트, `vc-feature` 범위 정한 구현, `vc-review` 합치기 전 검토, `vc-perf` 측정 기반 성능). 사용자 호출 전용(`disable-model-invocation: true`). Claude는 `/vc-bugfix <설명>`, Codex는 `$vc-bugfix <설명>`(또는 `/skills`)로 부른다. 고칠 때는 이 마스터만 고친다 |
@@ -47,7 +50,15 @@ python $HOME/.ai-gate/sync_prompt_skills.py
 # 공개 저장소로 내보내기 (차이 확인 → 반영 + 저장소 사본 테스트). 커밋·push 는 따로
 python $HOME/.ai-gate/export_public_repo.py --check
 python $HOME/.ai-gate/export_public_repo.py --test
+
+# into 스킬 출력 포맷 검사 (LLM 없음). 0 통과 / 1 판정 실패 / 2 SKILL.md 형식 오류
+python $HOME/.ai-gate/eval_into_format.py --list
+python $HOME/.ai-gate/eval_into_format.py --template 1 --level 간단히 출력.md
+python $HOME/.ai-gate/eval_into_format.py --template 1 --level 자세히 --json 출력.md
+python $HOME/.ai-gate/test_eval_into_format.py -v
 ```
+
+`--template`에는 번호나 **한 템플릿에만 맞는** 제목 조각을 쓴다. `PR`처럼 두 템플릿에 걸치는 조각은 종료 코드 2다.
 
 ## 게이트 장치 위치
 
@@ -187,3 +198,12 @@ Gemini 정책 실제 판정 수정(2026-11-18): Gemini는 규칙을 `"command":"
 - pwsh 에서 '=' 뒤 '#' 주석과 스마트 따옴표(‘’“”)는 따옴표·주석으로 인식하지 않아 그 안/뒤 명령을 놓칠 수 있다.
 - 같은 효과의 명령 중 다음은 막지 못한다: 스크립트 파일 속 삭제(`python clean.py`), `npx rimraf`·`bunx rimraf` 같은 패키지 실행, `git update-ref <ref> <값>`(ref 덮어쓰기)과 `git update-ref --stdin`, `--ff-only`가 붙은 `git pull`(설정 `pull.rebase`가 있어도 빨리 감기만 하므로 통과시킨다). `--ff-only`가 없는 `git pull`은 `pull.rebase` 설정에 따라 rebase 되거나 merge 커밋을 만들 수 있어 모두 건다. 설정 쪽 한계: Claude `ask`·Codex 규칙은 `git rm --cached`에도 확인을 요구하고(옵션 구분 불가), Codex는 `git pull origin main`·`find -delete`·`.Delete()`·스크립트 속 삭제를 규칙으로 막지 못한다(훅은 기록만). agy `deny`·Gemini 정책의 스크립트 삭제 규칙은 따옴표 안의 인터프리터 이름도 보므로 `git commit -m "fix python shutil.rmtree bug"` 같은 커밋 메시지도 막는다.
 - 따옴표로 감싼 `find` 옵션(`'-delete'`), `git rm a -- --cached`, 주석 속 `--cached`처럼 일부러 꾸민 형태는 놓칠 수 있다.
+
+## `into` 포맷 Eval 하네스 (`eval_into_format.py`)
+
+- **검사하는 것:** 필수 항목이 다 있는가, 순서가 SKILL.md와 같은가, 분량 단계에 맞는 항목만 있는가.
+- **항목 표지로 인정하는 줄 모양:** 제목(`#`), 불릿·번호 목록 + 굵은 글씨, 굵은 글씨만 있는 줄(tier 1), 불릿·번호 목록 + 콜론(tier 2. tier 1으로 못 찾은 항목만 여기서 찾는다).
+- **검사하지 않는 것:** 내용의 질, 커리큘럼 모드, **첫 줄의 템플릿 선언**, **`템플릿 밖` 섹션의 위치**, LLM 채점, 같은 입력을 K회 반복 실행하는 분산 측정.
+- `템플릿 밖`·산문 불릿 같은 나머지 표지는 `extra_markers`로만 보고하고 통과·실패에 넣지 않는다.
+- 하네스 파일을 고치면 `export_public_repo.py --check`를 손으로 돌려 저장소 사본을 맞춘다(동기화 훅의 감시 대상이 아니다).
+- 실행 결과를 저장소 문서에 붙여넣지 않는다(출력에 홈 경로가 들어갈 수 있다).

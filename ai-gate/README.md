@@ -187,6 +187,18 @@ Gemini 정책 실제 판정 수정(2026-11-18): Gemini는 규칙을 `"command":"
 - 줄일 여지는 두 가지다. `subprocess`를 변경이 있을 때만 import하거나, 상태 비교를 `json` 없이 하면 된다. 다만 합쳐도 호출당 20ms 안팎이라 지금은 그대로 둔다.
 - 감시 파일이 바뀐 호출은 동기화 테스트 실행(1초 미만)이 더해진다. 마스터가 바뀐 호출은 사본 갱신까지 더해진다.
 
+## 실측 기록 (파이프라인 규칙의 근거)
+
+`~/.ai-global-pipeline.md`에는 판정 키워드와 명령만 두고, 그 근거가 된 측정과 에러 원문은 여기에 둔다.
+
+- **agy Java 테스트 멈춤 (2026-11-09):** agy 터미널 샌드박스에서 Maven 컴파일은 성공했고, surefire 테스트는 응답 없이 멈췄다.
+- **agy의 `~/.m2/settings.xml` 읽기 거부 (2026-12-05, 12-07 재측정):** `-s` 없이 실행하면 `[FATAL] Non-readable settings … Access is denied.`로 컴파일부터 실패한다. 12-07에 파일 열기만 하는 스크립트로 다시 재니 agy는 `READ_FAIL`, Gemini CLI(`--yolo`)는 `READ_OK`였다. `C:/dev/maven/agy-settings.xml`은 둘 다 읽었다.
+- **`mvnw`·`mvn`·`java`가 없는 프로젝트 (2026-12-05):** 한 고객 프로젝트에 `mvnw`가 없고 PATH에 `mvn`·`java`도 없었다. `JAVA_HOME`과 Maven `bin`을 설정한 래퍼를 쓰니 agy에서 `test-compile`이 통과했다.
+- **agy 사용량 한도 메시지:** `[ERROR] Anti-gravity free account usage limit exceeded.` 다음 줄 `Please use your registered Gemini Enterprise account for further operations.` 또는 `⚠ Individual quota reached.` 다음 줄 `Resets in 4h 32m`(또는 `Enable AI Credit Overages in settings or wait for quota reset. Resets in 85h 38m.`).
+- **`gemini-3.8-flash` (2026-11-17):** `gemini --list-models`에 나오지 않지만 `-m`으로 지정하면 호출된다(`-o json` 통계로 확인).
+- **`[Review Feedback]` 0건 기록 (2026-12-04 기준선):** 보관된 계획서 12건 중 8건이 리뷰 칸이 비어 있어 리뷰를 했는지 판단할 수 없었다.
+- **워크트리의 계획서 경로 (2026-12-05):** 워크트리에서 `git rev-parse --git-path`는 `.git/worktrees/<이름>/`을 가리키고, 그 폴더는 워크트리를 지울 때 함께 사라진다.
+
 ## 알려진 한계
 
 - Codex `prefix_rule`은 `git -C . merge`처럼 옵션이 앞에 붙은 변형을 막지 못한다. Codex 훅은 기록만 한다.

@@ -3,22 +3,22 @@
     "PreInvocation": [
       {
         "type": "command",
-        "command": "C:/Users/<you>/.orca/agent-hooks/antigravity-pre-invocation.cmd",
-        "timeout": 10
+        "command": "C:\\WINDOWS\\System32\\cmd.exe /d /v:off /c \"if exist C:\\Users\\<you>\\.orca\\agent-hooks\\antigravity-pre-invocation.cmd (call C:\\Users\\<you>\\.orca\\agent-hooks\\antigravity-pre-invocation.cmd 2>nul || exit /b 0) else (echo {})\"",
+        "timeout": 30
       }
     ],
     "PostInvocation": [
       {
         "type": "command",
-        "command": "C:/Users/<you>/.orca/agent-hooks/antigravity-post-invocation.cmd",
-        "timeout": 10
+        "command": "C:\\WINDOWS\\System32\\cmd.exe /d /v:off /c \"if exist C:\\Users\\<you>\\.orca\\agent-hooks\\antigravity-post-invocation.cmd (call C:\\Users\\<you>\\.orca\\agent-hooks\\antigravity-post-invocation.cmd 2>nul || exit /b 0) else (echo {})\"",
+        "timeout": 30
       }
     ],
     "Stop": [
       {
         "type": "command",
-        "command": "C:/Users/<you>/.orca/agent-hooks/antigravity-stop.cmd",
-        "timeout": 10
+        "command": "C:\\WINDOWS\\System32\\cmd.exe /d /v:off /c \"if exist C:\\Users\\<you>\\.orca\\agent-hooks\\antigravity-stop.cmd (call C:\\Users\\<you>\\.orca\\agent-hooks\\antigravity-stop.cmd 2>nul || exit /b 0) else (echo {})\"",
+        "timeout": 30
       }
     ],
     "PreToolUse": [
@@ -27,8 +27,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "C:/Users/<you>/.orca/agent-hooks/antigravity-pre-tool-use.cmd",
-            "timeout": 10
+            "command": "C:\\WINDOWS\\System32\\cmd.exe /d /v:off /c \"if exist C:\\Users\\<you>\\.orca\\agent-hooks\\antigravity-pre-tool-use.cmd (call C:\\Users\\<you>\\.orca\\agent-hooks\\antigravity-pre-tool-use.cmd 2>nul || exit /b 0)\"",
+            "timeout": 30
           }
         ]
       }
@@ -39,8 +39,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "C:/Users/<you>/.orca/agent-hooks/antigravity-post-tool-use.cmd",
-            "timeout": 10
+            "command": "C:\\WINDOWS\\System32\\cmd.exe /d /v:off /c \"if exist C:\\Users\\<you>\\.orca\\agent-hooks\\antigravity-post-tool-use.cmd (call C:\\Users\\<you>\\.orca\\agent-hooks\\antigravity-post-tool-use.cmd 2>nul || exit /b 0) else (echo {})\"",
+            "timeout": 30
           }
         ]
       }

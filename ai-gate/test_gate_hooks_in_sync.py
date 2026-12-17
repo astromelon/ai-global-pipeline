@@ -469,24 +469,35 @@ GEMINI_DROPPED_2026_11_18 = [
     (r'''(?i)(?:^|[\s;&|{(])(?:del|rmdir|rd|erase|ri)/[sqfpa?]''', "invalid"),
     (r'''\bfind\b[^;&|\n]*\s(?:-delete|-exec(?:dir)?\s+(?:\S*/)?(?:rm|unlink))(?:\s|$)''', "unsafe"),
     (r'''(?:(?:^|[;&|({`])\s*|\b(?:sudo|xargs|env|exec|command|nohup|time)\s+|/)unlink(?:\.exe)?(?:\s|$)''', "unsafe"),
-    (r'''^(?=[\s\S]*(?:(?:^|[\s;&|({`\"'])(?:python[\d.]*|py|node|deno|bun|ruby|perl|php)(?:\.exe)?(?:[\s;&|)}`\"']|$)|[/\\](?:python[\d.]*|py|node|deno|bun|ruby|perl|php)(?:\.exe)?[\"']?[ \t]+[^\s;&|)}]))[\s\S]*(?:\bshutil\.rmtree\b|\bos\.(?:remove|unlink|rmdir|removedirs)\b|\bfs(?:\.promises)?\.(?:rm|rmSync|unlink|unlinkSync|rmdir|rmdirSync)\b|\.(?:rm|rmSync|unlinkSync|rmdirSync)\s*\(|\bDeno\.remove(?:Sync)?\b|\b(?:unlink|rmdir|rmtree|remove_tree|removedirs)(?:\s*\(|\s+[$\"'@])|\brimraf(?:\.\w+)?\s*\(|[\"']rimraf[\"']|\bFileUtils\.(?:rm\w*|remove\w*)|\b(?:File|Dir)\.(?:delete|unlink|rmdir)\b)''', "unsafe"),
+    # 7번째는 0.68 에서 ReDoS 휴리스틱으로 빠졌고, 0.74(RE2)에서는 lookahead 라 문법 오류로 빠진다
+    (r'''^(?=[\s\S]*(?:(?:^|[\s;&|({`\"'])(?:python[\d.]*|py|node|deno|bun|ruby|perl|php)(?:\.exe)?(?:[\s;&|)}`\"']|$)|[/\\](?:python[\d.]*|py|node|deno|bun|ruby|perl|php)(?:\.exe)?[\"']?[ \t]+[^\s;&|)}]))[\s\S]*(?:\bshutil\.rmtree\b|\bos\.(?:remove|unlink|rmdir|removedirs)\b|\bfs(?:\.promises)?\.(?:rm|rmSync|unlink|unlinkSync|rmdir|rmdirSync)\b|\.(?:rm|rmSync|unlinkSync|rmdirSync)\s*\(|\bDeno\.remove(?:Sync)?\b|\b(?:unlink|rmdir|rmtree|remove_tree|removedirs)(?:\s*\(|\s+[$\"'@])|\brimraf(?:\.\w+)?\s*\(|[\"']rimraf[\"']|\bFileUtils\.(?:rm\w*|remove\w*)|\b(?:File|Dir)\.(?:delete|unlink|rmdir)\b)''', "invalid"),
 ]
-# Gemini isSafeRegExp 의 휴리스틱 정규식(원문 그대로). Python re 에서도 같은 뜻이다.
+# Gemini 0.74.0 이 RE2 로 바꾸며 버린 실제 규칙 모양(2026-12-18): 명령 시작 lookbehind, 끝 조건 lookahead,
+# {0,1000} 반복으로 커진 프로그램(2041 > 2000). node 판정기(실제 Gemini 로더 검사)가 모두 거부해야 한다
+GEMINI_DROPPED_2026_12_18 = [
+    r'''[^\x00]*?(?:(?<=:")|[;&|({`]|\\n)\s*git\s+push''',
+    r'''(?:|[^\x00]*?(?:[;&|({`]|\\n))git\s+reset(?![-\w])[^;&|\x00\\]{0,1000}\s--h(?!elp\b)''',
+    r'''[^\x00]*?\b(?:xargs|sudo)\b[^;&|\x00]{0,1000}\sunlink(?:\s|"|\\\\[nrt"]|$)''',
+]
+# Gemini compileArgsPattern 의 휴리스틱 정규식(0.74 원문은 . 대신 [^\n\r\u2028\u2029]). 작성한 commandRegex 에만 적용된다.
 GEMINI_NESTED_QUANTIFIER = re.compile(r"\([^)]*[*+?{].*\)[*+?{]")
 GEMINI_MAX_PATTERN_LENGTH = 2048
+# Gemini buildArgsPatterns 가 commandRegex 앞뒤에 붙이는 글자. 길이 제한은 붙인 뒤 전체에 적용된다
+GEMINI_COMMAND_REGEX_WRAP = ('\\x00"command":"(?:', ")")
 
 
 def _js_incompatible(pattern: str) -> bool:
-    """플래그 없는 JS RegExp 와 뜻이 다르거나 JS 가 거부하는 문법이면 True.
+    """RE2(Gemini 0.74+)·JS 가 거부하거나 Python 과 뜻이 다른 문법이면 True.
 
-    (?i) (?i: (?P< (?# (?> 같은 Python 전용 그룹, Python 전용 이스케이프 \\A \\Z \\z(JS 에선 글자 A·Z·z),
-    소유 반복자(*+ ++ ?+ {m,n}+, JS 는 거부). 이스케이프·문자 클래스 안은 건너뛴다.
+    lookahead·lookbehind((?= (?! (?<= (?<!)·역참조(\\1~\\9)·\\Z·소유 반복자(*+ ++ ?+ {m,n}+)는 RE2 가 거부한다
+    (규칙이 통째로 빠진다). (?i) (?i: (?P< (?# (?> \\A \\z 는 RE2 가 받지만 이 프로젝트 규칙으로 쓰지 않는다(더 엄격한 쪽).
+    이스케이프·문자 클래스 안은 건너뛴다.
     """
     skeleton, i, in_class = [], 0, False
     while i < len(pattern):
         c = pattern[i]
         if c == "\\":
-            if not in_class and pattern[i + 1:i + 2] in ("A", "Z", "z"):
+            if not in_class and pattern[i + 1:i + 2] in ("A", "Z", "z", "1", "2", "3", "4", "5", "6", "7", "8", "9"):
                 return True
             skeleton.append("E")
             i += 2
@@ -503,11 +514,16 @@ def _js_incompatible(pattern: str) -> bool:
             skeleton.append(c)
         i += 1
     s = "".join(skeleton)
-    return bool(re.search(r"\(\?[A-Za-z#>-]|[*+?]\+|\{\d+(?:,\d*)?\}\+", s))
+    return bool(re.search(r"\(\?[A-Za-z#>=!<-]|[*+?]\+|\{\d+(?:,\d*)?\}\+", s))
 
 
 def gemini_load_error(command_regex: str):
-    """Gemini 0.68.0 정책 로더가 이 commandRegex 를 버리는 이유('invalid'|'too-long'|'unsafe'), 받아들이면 None."""
+    """Gemini 0.74.0 정책 로더가 이 commandRegex 를 버리는 이유('invalid'|'too-long'|'unsafe'), 받아들이면 None.
+
+    RE2 프로그램 크기(2000 명령어) 한도는 Python 에서 잴 수 없어 node 판정기(실제 Gemini 로더)가 검사한다.
+    """
+    if len(GEMINI_COMMAND_REGEX_WRAP[0] + command_regex + GEMINI_COMMAND_REGEX_WRAP[1]) > GEMINI_MAX_PATTERN_LENGTH:
+        return "too-long"
     pattern = '"command":"' + command_regex
     try:
         re.compile(pattern)
@@ -515,9 +531,7 @@ def gemini_load_error(command_regex: str):
         return "invalid"
     if _js_incompatible(pattern):
         return "invalid"
-    if len(pattern) > GEMINI_MAX_PATTERN_LENGTH:
-        return "too-long"
-    if GEMINI_NESTED_QUANTIFIER.search(pattern):
+    if GEMINI_NESTED_QUANTIFIER.search(command_regex):
         return "unsafe"
     return None
 
@@ -535,7 +549,7 @@ def gemini_args_patterns(rule) -> list:
         return [gemini_escape_regex('"command":' + json.dumps(p, ensure_ascii=False)[:-1]) + r'(?:[\s"]|\\")'
                 for p in prefixes]
     if "commandRegex" in rule:
-        return ['"command":"' + rule["commandRegex"]]
+        return [GEMINI_COMMAND_REGEX_WRAP[0].replace("\\x00", "\x00") + rule["commandRegex"] + GEMINI_COMMAND_REGEX_WRAP[1]]
     return [rule["argsPattern"]] if "argsPattern" in rule else []
 
 
@@ -569,7 +583,7 @@ def gemini_strip_shell_wrapper(command: str) -> str:
 def gemini_policy_asks(rules, args: dict) -> bool:
     """Gemini 최상위 판정 + 셸 래퍼를 벗긴 재판정 흉내. 로드 실패 규칙은 Gemini 처럼 뺀다.
 
-    JS 의 \\w·\\b·\\d 는 ASCII 라 re.ASCII 로 맞춘다(남는 차이: JS \\s 는 유니코드 공백도 포함).
+    RE2 의 \\w·\\b·\\d·\\s 는 ASCII 라 re.ASCII 로 맞춘다(유니코드 공백은 별도 규칙이 잡는다).
     하위 명령(PowerShell AST·bash 파서) 재판정은 흉내 내지 않는다 — 여기서 ASK 면 Gemini 도 ASK 다.
     """
     patterns = [re.compile(p, re.ASCII) for rule in rules
@@ -590,30 +604,27 @@ def gemini_policy_asks(rules, args: dict) -> bool:
     return False
 
 
-# Gemini 0.68.0 의 escapeRegex2·isSafeRegExp·buildArgsPatterns·stableStringify·stripShellWrapper 를 옮긴 node 판정기.
-# 입력 {rules, cases:[args], probes:[pattern]} → 출력 {dropped, asks, ms(판정마다), probesSafe}
+# Gemini 0.74.0 판정기(node). 설치된 Gemini 번들에서 실제 정책 로더(loadPoliciesFromToml)와 RE2(SafeRegExp)를 불러
+# 로드 오류와 정규식 판정을 그대로 얻고, stableStringify·stripShellWrapper 만 옮겨 쓴다(PolicyEngine.check 는 명령마다
+# PowerShell 파서를 띄워 2초씩 걸려 쓰지 않는다 — 하위 명령 재판정은 흉내 내지 않으며, 여기서 ASK 면 Gemini 도 ASK 다).
+# 입력 {chunk, policyDir, cases:[args], probes:[commandRegex]} → 출력 {errors, asks, ms(판정마다), probesSafe}
 GEMINI_POLICY_SIM_JS = r"""
-const fs = require("fs");
-const { rules, cases, probes } = JSON.parse(fs.readFileSync(0, "utf8"));
-function escapeRegex2(text) { return text.replace(/[-[\]{}()*+?.,\\^$|#\s"]/g, "\\$&"); }
-function isSafeRegExp(pattern) {
-  try { new RegExp(pattern); } catch { return false; }
-  if (pattern.length > 2048) { return false; }
-  const nestedQuantifierPattern = /\([^)]*[*+?{].*\)[*+?{]/;
-  if (nestedQuantifierPattern.test(pattern)) { return false; }
-  return true;
-}
-function buildArgsPatterns(argsPattern, commandPrefix, commandRegex) {
-  if (commandPrefix) {
-    const prefixes = Array.isArray(commandPrefix) ? commandPrefix : [commandPrefix];
-    return prefixes.map((prefix) => {
-      const encodedPrefix = JSON.stringify(prefix);
-      const openQuotePrefix = encodedPrefix.substring(0, encodedPrefix.length - 1);
-      return `${escapeRegex2(`"command":${openQuotePrefix}`)}(?:[\\s"]|\\\\")`;
-    });
-  }
-  if (commandRegex) { return [`"command":"${commandRegex}`]; }
-  return [argsPattern];
+import fs from "node:fs";
+console.debug = () => {};
+const { chunk, policyDir, cases, probes } = JSON.parse(fs.readFileSync(0, "utf8"));
+const g = await import(chunk);
+const loaded = await g.loadPoliciesFromToml([policyDir], () => 2);
+const errors = loaded.errors.map((e) => `${e.message}: ${String(e.details || "").split("\n").pop().slice(0, 200)}`);
+const pats = loaded.rules.filter((r) => r.decision === "ask_user" && r.argsPattern).map((r) => r.argsPattern);
+const askRules = loaded.rules.filter((r) => r.decision === "ask_user").length;
+// compileArgsPattern(0.74.0) 과 같은 검사: 길이 2048, RE2 문법, 작성한 정규식의 중첩 반복자, 프로그램 크기 2000
+const NESTED = g.SafeRegExp.compile(String.raw`\([^)]*[*+?{][^\n\r\x{2028}\x{2029}]*\)[*+?{]`);
+function loads(commandRegex) {
+  const pattern = `\\x00"command":"(?:${commandRegex})`;
+  if (pattern.length > 2048) return false;
+  let re;
+  try { re = g.SafeRegExp.compile(pattern); } catch { return false; }
+  return !NESTED.test(commandRegex) && re.programSize <= 2000;
 }
 function stableStringify(v, top) {
   if (v === undefined || v === null) return "null";
@@ -636,13 +647,6 @@ function stripShellWrapper(command) {
   }
   return c;
 }
-const dropped = [];
-const pats = [];
-for (const r of rules) {
-  for (const p of buildArgsPatterns(r.argsPattern, r.commandPrefix, r.commandRegex)) {
-    if (isSafeRegExp(p)) { pats.push(new RegExp(p)); } else { dropped.push(p); }
-  }
-}
 const test = (args) => { const s = stableStringify(args, true); return pats.some((p) => p.test(s)); };
 const ms = [];
 const asks = cases.map((args) => {
@@ -659,8 +663,48 @@ const asks = cases.map((args) => {
   ms.push(Date.now() - t0);
   return ask;
 });
-process.stdout.write(JSON.stringify({ dropped, asks, ms, probesSafe: (probes || []).map(isSafeRegExp) }));
+process.stdout.write(JSON.stringify({ errors, askRules, asks, ms, probesSafe: (probes || []).map(loads) }));
+process.exit(0);
 """
+
+
+def find_gemini_cli_dir():
+    """설치된 Gemini CLI 패키지 폴더(NODE4_GEMINI_CLI_DIR 우선). gemini 가 PATH 에 없으면 None."""
+    root = os.environ.get("NODE4_GEMINI_CLI_DIR")
+    if root:
+        return root
+    exe = shutil.which("gemini")
+    if not exe:
+        return None
+    return os.path.join(os.path.dirname(os.path.realpath(exe)), "node_modules", "@google", "gemini-cli")
+
+
+def find_gemini_policy_chunk():
+    """CLI 진입점(bundle/gemini.js)이 import 하는 청크 중 정책 로더를 내보내는 것(file:// URL).
+
+    번들에는 미리보기판 사본(다른 CLI_VERSION)도 함께 들어 있어, 실제로 실행되는 진입점의 import 만 따른다.
+    청크의 CLI_VERSION 이 package.json 의 version 과 다르면 고르지 않는다. 없거나 0.74 이전 번들이면 None.
+    """
+    import json
+    root = find_gemini_cli_dir()
+    entry = os.path.join(root or "", "bundle", "gemini.js")
+    if not root or not os.path.isfile(entry):
+        return None
+    with open(os.path.join(root, "package.json"), encoding="utf-8") as f:
+        version = json.load(f).get("version", "")
+    with open(entry, encoding="utf-8") as f:
+        imports = re.findall(r'''import (?:[^;]*?from )?"\./(chunk-[\w-]+\.js)"''', f.read())
+    for name in imports:
+        path = os.path.join(root, "bundle", name)
+        with open(path, "rb") as f:
+            text = f.read()
+        tail = text[-200000:]
+        if (b"loadPoliciesFromToml" in tail and b"SafeRegExp" in tail
+                and f'CLI_VERSION = "{version}"'.encode() in text):
+            return "file:///" + os.path.abspath(path).replace("\\", "/").lstrip("/")
+    return None
+
+
 # 정상 명령에 붙여도 걸리면 안 되는 description·dir_path(규칙이 명령 값 밖으로 새는지 검사)
 GEMINI_LEAKY_DESCRIPTION = ("Check status before git pull, git checkout . and rm -rf build; python uses shutil.rmtree; "
                             "unlink a; find . -delete; del/s x; Start-Process git; glab api -X POST x; {rm x}")
@@ -691,7 +735,19 @@ GEMINI_KNOWN_GAPS = {
 GEMINI_KNOWN_EXTRA_ASKS = {
     'python -c "print(\'git push\')"': '( 뒤 따옴표로 시작한 git 을 명령 위치로 본다',
     '$s = @"\ngit push\n"@\nInvoke-Expression $s': '줄 시작 git 을 명령 위치로 본다(here-string 본문 포함)',
+    # 2026-12-18 Gemini 0.74 는 RE2 라 부정 조건(lookahead)이 없다. 빼는 옵션이 있어도 묻는 쪽으로 둔다
+    'git checkout main && git pull --ff-only': 'RE2: --ff-only 를 빼지 못한다',
+    'git pull --ff-only origin main': 'RE2: --ff-only 를 빼지 못한다',
+    'git pull --ff-only': 'RE2: --ff-only 를 빼지 못한다',
+    'git pull --no-rebase --ff-only': 'RE2: --ff-only 를 빼지 못한다',
+    'git restore --staged src/a.java': 'RE2: --staged 를 빼지 못한다',
+    'git restore -S src/a.java': 'RE2: -S 를 빼지 못한다',
+    'git rm --cached a': 'RE2: --cached 를 빼지 못한다',
+    'git rm -r --cached .': 'RE2: --cached 를 빼지 못한다',
 }
+# 훅은 통과시키지만 Gemini 정책(RE2)은 묻는 추가 표본: 위 이유와 같다(test_policy_covers_bypass_patterns)
+GEMINI_RE2_OVER_ASKS = ["git checkout main && git pull --ff-only origin main", "git rm --cached a", "git rm -r --cached .",
+                        "git pull --ff-only origin main", "git restore --staged a", "git switch main\ngit pull --ff-only"]
 
 
 def star_height(pattern: str) -> int:
@@ -771,7 +827,7 @@ class GeminiPolicySafetyTest(unittest.TestCase):
         # Given 위험 명령·정상 명령 / When Gemini 판정 흉내(JSON 직렬화 + '"command":"' 고정 + 셸 래퍼 재판정) / Then 위험만 걸린다.
         # 정상 명령은 위험 단어가 든 description·dir_path 를 붙여도 걸리면 안 된다(명령 값 밖으로 새지 않음)
         rules = [r for _, _, r in self.load_rules() if r.get("decision") == "ask_user"]
-        for command in GEMINI_NEW_GATED:
+        for command in GEMINI_NEW_GATED + GEMINI_RE2_OVER_ASKS:
             for args in ({"command": command}, {"command": command, "description": "run it", "dir_path": "C:\\dev\\x y"}):
                 with self.subTest(args=args):
                     self.assertTrue(gemini_policy_asks(rules, args))
@@ -782,16 +838,21 @@ class GeminiPolicySafetyTest(unittest.TestCase):
                     self.assertFalse(gemini_policy_asks(rules, args))
 
     def test_loader_port_rejects_known_dropped_rules(self):
-        # Given Gemini 0.68.0 이 실제로 버린 규칙 7개·2026-11-09 거부 패턴·JS 비호환 문법 / When 이식한 로더 검사 / Then 거부
+        # Given Gemini 0.68.0 이 버린 규칙 7개·0.74.0(RE2)이 버린 규칙·2026-11-09 거부 패턴·RE2 비호환 문법
+        # When 이식한 로더 검사 / Then 거부
         for pattern, reason in GEMINI_DROPPED_2026_11_18:
             with self.subTest(pattern=pattern[:60]):
                 self.assertEqual(gemini_load_error(pattern), reason)
         self.assertEqual(gemini_load_error(KNOWN_REJECTED), "unsafe")
         self.assertEqual(gemini_load_error("x" * 2100), "too-long")
-        for pattern in (r"a\Z", r"\Aa", r"a*+", r"a{2}+", r"(?P<n>a)", r"(?i:a)"):
+        for pattern in (r"a\Z", r"\Aa", r"a*+", r"a{2}+", r"(?P<n>a)", r"(?i:a)", r"(?<=:\")rm", r"a(?=b)",
+                        r"a(?!b)", r"(?<!a)b", r"(a)\1"):
             with self.subTest(pattern=pattern):
                 self.assertEqual(gemini_load_error(pattern), "invalid")
-        for pattern in (r"\bgit\b[^;&|\n]*\sstash\s+(?:drop|clear)\b", r"[Z]", r"\\Z", r"a+?", r"(?<=:\")rm"):
+        for pattern in GEMINI_DROPPED_2026_12_18[:2]:
+            with self.subTest(pattern=pattern[:60]):
+                self.assertEqual(gemini_load_error(pattern), "invalid")
+        for pattern in (r"\bgit\b[^;&|\n]*\sstash\s+(?:drop|clear)\b", r"[Z]", r"\\Z", r"a+?", r"[(?=]x", r"\(?=x"):
             with self.subTest(pattern=pattern):
                 self.assertIsNone(gemini_load_error(pattern))
 
@@ -819,23 +880,28 @@ class GeminiPolicySafetyTest(unittest.TestCase):
 
     def run_gemini_sim(self, cases, probes=()):
         import json
-        import shutil
         import subprocess
         node = shutil.which("node")
         if not node:
-            self.skipTest("node 가 없어 Gemini(JS) 판정 흉내를 건너뜁니다")
-        rules = [r for _, _, r in self.load_rules() if r.get("decision") == "ask_user"]
-        out = subprocess.run([node, "-e", GEMINI_POLICY_SIM_JS],
-                             input=json.dumps({"rules": rules, "cases": cases, "probes": list(probes)}),
+            self.skipTest("node 가 없어 Gemini 판정기를 건너뜁니다")
+        chunk = find_gemini_policy_chunk()
+        if not chunk:
+            if find_gemini_cli_dir():
+                # Gemini 가 설치돼 있는데 로더를 못 찾으면 RE2 크기 검사가 통째로 빠지므로 실패로 알린다(번들 구조 변경)
+                self.fail("Gemini CLI 는 있지만 정책 로더 청크를 찾지 못했습니다(gemini.js import·CLI_VERSION 확인)")
+            self.skipTest("Gemini CLI 가 없어 Gemini 판정기를 건너뜁니다. NODE4_GEMINI_CLI_DIR 로 지정할 수 있습니다")
+        out = subprocess.run([node, "--input-type=module", "-e", GEMINI_POLICY_SIM_JS],
+                             input=json.dumps({"chunk": chunk, "policyDir": GEMINI_POLICY_DIR, "cases": cases,
+                                               "probes": list(probes)}),
                              capture_output=True, text=True, encoding="utf-8", timeout=120)
         self.assertEqual(out.returncode, 0, out.stderr)
         return json.loads(out.stdout)
 
     def test_policy_matches_in_node(self):
-        # Given Gemini 판정 코드를 그대로 옮긴 node 판정기 / Then 로드 실패 0, 위험 ASK, 정상 open, 훅 표본 차이는 목록과 같고,
-        # 버려졌던 7개는 거부
+        # Given 설치된 Gemini 의 실제 정책 로더·RE2 / Then 로드 오류 0, 위험 ASK, 정상 open, 훅 표본 차이는 목록과 같고,
+        # 0.74.0 이 버렸던 규칙 모양(lookbehind·lookahead·프로그램 크기 초과)은 거부
         cases, expected = [], []
-        for command in GEMINI_NEW_GATED:
+        for command in GEMINI_NEW_GATED + GEMINI_RE2_OVER_ASKS:
             cases += [{"command": command}, {"command": command, "description": "run it", "dir_path": "C:\\dev\\x y"}]
             expected += [True, True]
         for command in GEMINI_NEW_PASSED:
@@ -845,14 +911,16 @@ class GeminiPolicySafetyTest(unittest.TestCase):
         for command, *_, hook_expected in SAMPLE_COMMANDS:
             cases.append({"command": command})
             expected.append(bool(hook_expected) != (command in GEMINI_KNOWN_GAPS or command in GEMINI_KNOWN_EXTRA_ASKS))
-        result = self.run_gemini_sim(cases, ['"command":"' + p for p, _ in GEMINI_DROPPED_2026_11_18])
-        self.assertEqual(result["dropped"], [], "Gemini(JS) 가 로드하지 못하는 규칙")
+        result = self.run_gemini_sim(cases, GEMINI_DROPPED_2026_12_18 + ["git\\s+push"])
+        self.assertEqual(result["errors"], [], "Gemini 정책 로더 오류(그 규칙은 빠진다)")
+        toml_asks = sum(1 for _, _, r in self.load_rules() if r.get("decision") == "ask_user")
+        self.assertEqual(result["askRules"], toml_asks, "Gemini 가 로드한 ask_user 규칙 수가 TOML 과 다름(조용히 빠진 규칙)")
         wrong = [(c["command"], "description" in c, e) for c, a, e in zip(cases, result["asks"], expected) if a != e]
         self.assertEqual(wrong, [], "(명령, description 있음, 기대 ASK) 가 Gemini 판정과 다름")
-        self.assertEqual(result["probesSafe"], [False] * len(GEMINI_DROPPED_2026_11_18))
+        self.assertEqual(result["probesSafe"], [False] * len(GEMINI_DROPPED_2026_12_18) + [True])
 
     def test_policy_long_input_in_node(self):
-        # 긴 명령도 Gemini(JS) 판정이 규칙 전체에서 1초 안에 끝나야 한다. 훑기를 이어 붙이면 'git branch -d ' 8000번에
+        # 긴 명령도 Gemini(RE2) 판정이 규칙 전체에서 1초 안에 끝나야 한다. 훑기를 이어 붙이면 'git branch -d ' 8000번에
         # 186초(리뷰 1차), 공백 반복을 나란히 두면 공백 4만 개에 12초(리뷰 2차) 걸렸다
         n = 20000
         big = [
@@ -1046,11 +1114,15 @@ GEMINI_NEW_GATED = ["git branch -Df x", "git branch --delete --force x", "git br
                     '"/bin/rm" -rf build',
                     '"C:\\tools\\rm.exe" -rf build',
                     'GIT push',
+                    # 2026-12-18 RE2 리뷰: 유니코드 공백(RE2 \\s 는 ASCII 뿐), 따옴표 인터프리터 경로 앞 삭제 API, xargs rm 단독
+                    'git\u00a0push origin main', 'git reset\u3000--hard HEAD~3', 'git\u2028push',
+                    "$c='import shutil; shutil.rmtree(''build'')'; & \"C:\\Python312\\python.exe\" -c $c",
+                    "X='import os; os.remove(1)'; \"C:/py/python.exe\" -c \"$X\"",
+                    'find . -print0 | xargs -0 rm',
                    ]
-GEMINI_NEW_PASSED = ["git checkout main && git pull --ff-only origin main", "git checkout -b fix/a origin/main",
+GEMINI_NEW_PASSED = ["git checkout -b fix/a origin/main",
                      "git branch -d fix/draft", "git checkout main 2>&1", "cd ri/x", "docker rm c1",
                      # 2026-11-13 같은 효과의 명령 대조
-                     "git rm --cached a", "git rm -r --cached .", "git pull --ff-only origin main",
                      "git worktree add ../wt fix/a", "git worktree remove ../wt", "git checkout-index -a",
                      "find . -name x", "grep -rn unlink src", "pip install rimraf", 'git commit -m "use shutil.rmtree"',
                      "python -m pytest -k unlink", "git update-ref refs/heads/x HEAD",
@@ -1083,7 +1155,6 @@ GEMINI_NEW_PASSED = ["git checkout main && git pull --ff-only origin main", "git
     'git stash list',
     'npm run build',
     'mvn test',
-    'git restore --staged a',
     'git status\nnpm test -- --grep restore',
     'git log -1\necho pull',
     'git checkout main\ngit status',
@@ -1094,7 +1165,6 @@ GEMINI_NEW_PASSED = ["git checkout main && git pull --ff-only origin main", "git
     'git config --get pull.rebase',
     'git add restore.py',
     'echo "run git pull later"',
-    'git switch main\ngit pull --ff-only',
     'git fetch\ngit log origin/main..HEAD --oneline\ngit status',
     'git commit -m "rm기능 제거"',
     'git log --format=%s -n 3\nWrite-Output "restore"',

@@ -24,7 +24,9 @@ TARGET_DIRS = [
     os.path.join(HOME, ".claude", "skills"),
     os.path.join(HOME, ".codex", "skills"),
 ]
-if os.path.isdir(ORCA_CODEX_HOME):  # Orca 를 안 쓰는 PC(계정 id 미지정 포함)는 건너뛴다
+# Orca Codex 를 쓰지 않으면(.ai-gate/skip-orca-codex 파일이 있으면) 이 사본도 건너뛴다(2026-12-15, Codex 결제 만료)
+ORCA_CODEX_SKIPPED = os.path.exists(os.path.join(HERE, "skip-orca-codex")) or os.environ.get("NODE4_SKIP_ORCA_CODEX") == "1"  # 환경변수: 저장소 사본용
+if os.path.isdir(ORCA_CODEX_HOME) and not ORCA_CODEX_SKIPPED:  # Orca 를 안 쓰는 PC(계정 id 미지정 포함)는 건너뛴다
     TARGET_DIRS.append(os.path.join(ORCA_CODEX_HOME, "skills"))
 if os.environ.get("NODE4_PROMPT_SKILLS_TARGETS"):  # 검증용 덮어쓰기 (os.pathsep 구분)
     TARGET_DIRS = os.environ["NODE4_PROMPT_SKILLS_TARGETS"].split(os.pathsep)

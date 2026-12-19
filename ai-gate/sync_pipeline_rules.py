@@ -23,7 +23,11 @@ TARGETS = [
     os.path.join(HOME, ".gemini", "GEMINI.md"),
     os.path.join(HOME, ".codex", "AGENTS.md"),
 ]
-if os.path.isdir(ORCA_CODEX_HOME):  # Orca 를 안 쓰는 PC(계정 id 미지정 포함)는 건너뛴다
+# Orca Codex 를 쓰지 않으면(.ai-gate/skip-orca-codex 파일이 있으면) 이 사본도 건너뛴다(2026-12-15, Codex 결제 만료)
+# 저장소 사본처럼 옆에 표시 파일이 없는 사본은 NODE4_SKIP_ORCA_CODEX=1 로 같은 효과를 낸다(export --test 가 넘긴다)
+ORCA_CODEX_SKIPPED = (os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "skip-orca-codex"))
+                      or os.environ.get("NODE4_SKIP_ORCA_CODEX") == "1")
+if os.path.isdir(ORCA_CODEX_HOME) and not ORCA_CODEX_SKIPPED:  # Orca 를 안 쓰는 PC(계정 id 미지정 포함)는 건너뛴다
     TARGETS.append(os.path.join(ORCA_CODEX_HOME, "AGENTS.md"))
 if os.environ.get("NODE4_PIPELINE_TARGETS"):  # 검증용 덮어쓰기 (os.pathsep 구분)
     TARGETS = os.environ["NODE4_PIPELINE_TARGETS"].split(os.pathsep)

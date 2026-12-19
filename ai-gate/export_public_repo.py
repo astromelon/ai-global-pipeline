@@ -221,6 +221,8 @@ def run_tests(repo: Path) -> int:
     codex_ids, _ = account_ids()
     if codex_ids and "ORCA_CODEX_ACCOUNT_ID" not in env:
         env["ORCA_CODEX_ACCOUNT_ID"] = codex_ids[0]
+    if (HERE / "skip-orca-codex").exists():  # 표시 파일은 공개하지 않으므로 저장소 사본에는 환경변수로 알린다
+        env["NODE4_SKIP_ORCA_CODEX"] = "1"
     return subprocess.run([sys.executable, "-B", str(repo / "ai-gate" / "test_gate_hooks_in_sync.py")], env=env).returncode
 
 

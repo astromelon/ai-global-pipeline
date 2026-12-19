@@ -1426,8 +1426,12 @@ CODEX_HOMES = {
         os.path.join(os.path.expanduser(r"~\AppData\Roaming\orca\codex-accounts"), os.environ.get("ORCA_CODEX_ACCOUNT_ID", "<orca-codex-account-id>"), r"home")),
 }
 # Orca 를 안 쓰는 PC(공개 저장소 사본에서 ORCA_CODEX_ACCOUNT_ID 미지정 포함)는 Orca 쪽 검사를 건너뛴다
-ORCA_CODEX_MISSING = not os.path.isdir(CODEX_HOMES["orca"])
-SKIP_ORCA_CODEX = "Orca Codex 홈이 없습니다(ORCA_CODEX_ACCOUNT_ID 또는 NODE4_ORCA_CODEX_HOME 로 지정)"
+# .ai-gate/skip-orca-codex 파일이 있으면 Orca Codex 검사를 건너뛴다(2026-12-15, Codex 결제 만료로 로그인 풀림)
+# 저장소 사본처럼 옆에 표시 파일이 없는 사본은 NODE4_SKIP_ORCA_CODEX=1 로 같은 효과를 낸다(export --test 가 넘긴다)
+ORCA_CODEX_OPTOUT = (os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), "skip-orca-codex"))
+                     or os.environ.get("NODE4_SKIP_ORCA_CODEX") == "1")
+ORCA_CODEX_MISSING = ORCA_CODEX_OPTOUT or not os.path.isdir(CODEX_HOMES["orca"])
+SKIP_ORCA_CODEX = "Orca Codex 홈이 없거나 .ai-gate/skip-orca-codex 파일이 있습니다(ORCA_CODEX_ACCOUNT_ID 또는 NODE4_ORCA_CODEX_HOME 로 지정, 다시 쓰려면 그 파일 삭제)"
 ORCA_HOOK_MARK = "/.orca/agent-hooks/"  # Orca 가 자기 상태 표시용으로 넣는 훅(전역에는 없어도 됨)
 ORCA_RULES_PREFIX = "_orca-global-"     # Orca 가 ~/.codex/rules/<이름> 을 복사해 두는 파일 이름 접두어
 

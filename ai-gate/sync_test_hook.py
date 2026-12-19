@@ -60,6 +60,8 @@ GEMINI_POLICY_DIR = os.path.join(HOME, ".gemini", "policies")
 ORCA_CODEX_HOME = os.environ.get("NODE4_ORCA_CODEX_HOME") or os.path.join(
     os.environ.get("APPDATA", os.path.join(HOME, "AppData", "Roaming")), "orca",
     "codex-accounts", os.environ.get("ORCA_CODEX_ACCOUNT_ID", "<orca-codex-account-id>"), "home")
+# .ai-gate/skip-orca-codex 파일이 있으면 Orca Codex 홈 사본은 감시하지 않는다(2026-12-15, Codex 결제 만료)
+ORCA_CODEX_SKIPPED = os.path.exists(os.path.join(HERE, "skip-orca-codex")) or os.environ.get("NODE4_SKIP_ORCA_CODEX") == "1"  # 환경변수: 저장소 사본용
 PIPELINE_MASTER = os.environ.get("NODE4_PIPELINE_MASTER", os.path.join(HOME, ".ai-global-pipeline.md"))  # 검증용 덮어쓰기
 PIPELINE_SYNC = os.path.join(HERE, "sync_pipeline_rules.py")
 WATCHED += [
@@ -70,17 +72,18 @@ WATCHED += [
     os.path.join(HOME, ".claude", "CLAUDE.md"),
     os.path.join(HOME, ".gemini", "GEMINI.md"),
     os.path.join(HOME, ".codex", "AGENTS.md"),
-    os.path.join(ORCA_CODEX_HOME, "AGENTS.md"),
     # Codex 전역·Orca 홈 hooks.json
     os.path.join(HOME, ".codex", "hooks.json"),
-    os.path.join(ORCA_CODEX_HOME, "hooks.json"),
 ]
+if not ORCA_CODEX_SKIPPED:
+    WATCHED += [os.path.join(ORCA_CODEX_HOME, "AGENTS.md"), os.path.join(ORCA_CODEX_HOME, "hooks.json")]
 
 
 SKILLS_MASTER_DIR = os.path.join(HERE, "prompt-skills")
 SKILLS_SYNC = os.path.join(HERE, "sync_prompt_skills.py")
-SKILL_COPY_DIRS = [os.path.join(HOME, ".claude", "skills"), os.path.join(HOME, ".codex", "skills"),
-                   os.path.join(ORCA_CODEX_HOME, "skills")]  # sync_prompt_skills.TARGET_DIRS 와 같게 유지
+SKILL_COPY_DIRS = [os.path.join(HOME, ".claude", "skills"), os.path.join(HOME, ".codex", "skills")]
+if not ORCA_CODEX_SKIPPED:
+    SKILL_COPY_DIRS.append(os.path.join(ORCA_CODEX_HOME, "skills"))  # sync_prompt_skills.TARGET_DIRS 와 같게 유지
 WATCHED.append(SKILLS_SYNC)
 
 
@@ -99,7 +102,7 @@ def watched_files() -> list:
         glob.glob(os.path.join(ORCA_CLAUDE_PROFILES, "*", "home", "settings.json"))
         + glob.glob(os.path.join(GEMINI_POLICY_DIR, "*.toml"))
         + glob.glob(os.path.join(HOME, ".codex", "rules", "*.rules"))
-        + glob.glob(os.path.join(ORCA_CODEX_HOME, "rules", "_orca-global-*.rules")))
+        + ([] if ORCA_CODEX_SKIPPED else glob.glob(os.path.join(ORCA_CODEX_HOME, "rules", "_orca-global-*.rules"))))
 
 
 def mtime(path: str):

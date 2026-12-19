@@ -99,6 +99,7 @@ Gemini 0.74.0 RE2 대응(2026-12-18): Gemini CLI 0.74.0이 정책 정규식을 J
 `NODE4_GEMINI_POLICY_DIR`, `NODE4_GEMINI_CLI_DIR`, `NODE4_CLAUDE_SETTINGS`, `NODE4_ORCA_CLAUDE_SETTINGS`, `NODE4_CODEX_HOME`,
 `NODE4_ORCA_CODEX_HOME`, `NODE4_PIPELINE_MASTER`, `NODE4_PIPELINE_TARGETS`(`;` 구분), `NODE4_AI_GATE_README`,
 `NODE4_PROMPT_SKILLS_MASTER`, `NODE4_PROMPT_SKILLS_TARGETS`(`;` 구분).
+`NODE4_SKIP_ORCA_CODEX=1`은 옆에 `skip-orca-codex` 파일이 있는 것과 같다. 표시 파일이 없는 저장소 사본용이며 `export_public_repo.py --test`가 홈에 표시 파일이 있으면 넘긴다.
 동기화 훅을 실제 세션과 섞이지 않게 시험하려면 `NODE4_SYNC_STATE_DIR`로 상태·이벤트·세션·잠금·로그 위치를 임시 폴더로 바꾼다.
 
 ## 동기화 훅 (`sync_test_hook.py`)

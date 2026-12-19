@@ -5,7 +5,7 @@ Claude Code · Gemini CLI · Antigravity(agy) · Codex 4개 AI 코딩 CLI가 **�
 - **5단계 파이프라인(Node 1~5):** 문서 스캔 → 작업 브랜치 → 수정·검증 루프(최대 3회) → 사람 승인 게이트 → rebase + fast-forward 반영
 - **Node 4 승인 게이트:** bypass/yolo 모드에서도 `git push`·`merge`·`rebase`·파일 삭제 같은 명령이 사람의 승인 없이 실행되지 않게 도구마다 훅·정책으로 막는다
 - **[Handoff]:** Claude가 계획하고 agy가 구현한 뒤 Claude가 리뷰·테스트하는 무인 분담 흐름
-- **프롬프트 스킬 5개:** `/vc-investigate` · `/vc-bugfix` · `/vc-feature` · `/vc-review` · `/vc-perf`
+- **프롬프트 스킬 6개:** `/vc-investigate` · `/vc-bugfix` · `/vc-feature` · `/vc-review` · `/vc-perf` · `/vc-review-prep`(팀장 리뷰 대비 노트·지적 체크리스트)
 - **공공 SI 스킬 7개(takgon):** 전자정부프레임워크·MyBatis·KWCAG 기준의 `takgon-change-impact` · `takgon-mybatis-patterns` · `takgon-kwcag-accessibility` · `takgon-browser-qa` · `takgon-java-verification` · `takgon-legacy-style` · `takgon-design-smell`(코드에 박힌 데이터·분기 노가다·비효율 알고리즘 점검). 파이프라인 Node 1·Handoff·Node 4가 작업 성격에 맞춰 부른다
 - **동기화 테스트:** 도구마다 흩어진 훅·설정·규칙 사본이 서로 어긋나지 않는지 검사하고, 어긋나면 사용 중인 에이전트에게 알린다
 

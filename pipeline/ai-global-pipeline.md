@@ -13,11 +13,12 @@
 - 수정 대상 파일은 브리핑 전에 `git check-ignore -v <파일>`로 git 추적 여부를 확인해라. 무시 대상(예: `docs/**`, `CLAUDE.md`, `AGENTS.md`)이면 커밋·main 반영이 불가능하므로 로컬 전용 수정임을 브리핑에 밝히거나 추적되는 파일로 대상을 바꿔라.
 - 수정 전에 관련 화면·로직·데이터 흐름을 따라가 재사용할 코드를 찾고, 가장 작은 변경 방법을 고른다. 코드로 확인하지 못한 내용은 "미확인"으로 따로 표시한다. 질문은 답에 따라 구현이 달라질 때만 최대 3개까지 한다.
 - **고위험 변경:** DB 스키마, 인증·인가·보안, 결제, 동시성, 여러 모듈, 공개 URL, 운영 서버·배포 설정에 걸친 변경. 이 문서에서 "고위험 변경"은 이 정의를 말한다.
-- **공공 SI 스킬(takgon):** `~/.claude/skills/takgon-<이름>/SKILL.md` 6개를 작업 성격에 맞춰 쓴다. Claude는 스킬로 부르고, 스킬을 못 부르는 도구(agy·Gemini CLI·Codex)는 이 SKILL.md 파일을 직접 읽는다. 프로젝트 `CLAUDE.md`·`AGENTS.md`가 스킬보다 우선한다.
+- **공공 SI 스킬(takgon):** `~/.claude/skills/takgon-<이름>/SKILL.md` 7개를 작업 성격에 맞춰 쓴다. Claude는 스킬로 부르고, 스킬을 못 부르는 도구(agy·Gemini CLI·Codex)는 이 SKILL.md 파일을 직접 읽는다. 프로젝트 `CLAUDE.md`·`AGENTS.md`가 스킬보다 우선한다.
   - 고위험 변경: Node 1에서 `takgon-change-impact`로 영향 분석(브리핑에 요약), Node 4 보고에 같은 스킬로 실제 diff와 대조한 결과(범위 이탈·남은 이행 작업·배포 브리핑 항목)를 적는다
   - MyBatis·iBATIS 매퍼 XML·SQL 변경: `takgon-mybatis-patterns`
   - 화면(JSP·Thymeleaf·JS·CSS) 변경: `takgon-kwcag-accessibility`, 검증 때 local·dev URL에서 `takgon-browser-qa`
   - Java 프로젝트 Node 3 검증과 Node 4 보고: `takgon-java-verification`의 순서와 보고 형식
+  - 새 기능 구현·로직 리팩터링: 계획 때와 리뷰 때 `takgon-design-smell`로 코드에 박힌 데이터·분기 노가다·비효율 알고리즘을 점검한다. 결과는 제안으로만 쓰고 승인을 막지 않으며, "검토" 등급은 Node 4 보고에 옮긴다
   - 처음 투입된 레거시 프로젝트에서 스타일 규칙이 문서에 없을 때: `takgon-legacy-style`을 사용자에게 제안(대화형이라 작업자 모드에서는 쓰지 않는다)
 - **조사·설계·리뷰·원인 분석·배포 준비만 요청받았거나 "아직 수정하지 마"라고 했으면** 결과를 보고하고 멈춘다(Node 2 이후로 진행하지 않는다).
 

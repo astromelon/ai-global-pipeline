@@ -46,7 +46,6 @@ FILES = {
     "hooks/codex/node4-approval-gate-codex.py": HOME / ".codex/hooks/node4-approval-gate-codex.py",
     "config/gemini/ai-global-pipeline.toml": HOME / ".gemini/policies/ai-global-pipeline.toml",
     "config/codex/default.rules": HOME / ".codex/rules/default.rules",
-    "config/codex/hooks.json": HOME / ".codex/hooks.json",
     "config/agy/hooks.json": HOME / ".gemini/config/hooks.json",
 }
 for _name in ("README.md", "bench_sync_hook.py", "eval_into_format.py", "gate_report.py", "scan_allow_overlap.py",
@@ -138,11 +137,13 @@ def snippets() -> dict:
     perm = c.get("permissions", {})
     a = load(".gemini/antigravity-cli/settings.json")
     g = load(".gemini/settings.json")
+    x = load(".codex/hooks.json")  # Orca 가 넣는 상태 훅(.orca/agent-hooks)은 개인 환경이라 뺀다
     data = {
         "config/claude/settings.gate-snippet.json":
             {"permissions": {k: perm[k] for k in ("ask", "deny") if perm.get(k)}, "hooks": gate_hooks(c.get("hooks"))},
         "config/agy/settings.deny-snippet.json": {"permissions": {"deny": a.get("permissions", {}).get("deny")}},
         "config/gemini/settings.hooks-snippet.json": {"hooks": gate_hooks(g.get("hooks"))},
+        "config/codex/hooks.json": {**x, "hooks": gate_hooks(x.get("hooks"))},
     }
     return {rel: json.dumps(obj, ensure_ascii=False, indent=2) + "\n" for rel, obj in data.items()}
 
